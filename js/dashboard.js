@@ -164,7 +164,7 @@ async function alSubir(ev) {
     else mostrar("error", (subidos ? `Se subieron ${subidos}. ` : "") + "No se pudo subir: " + fallidos.join("; "));
 }
 
-async function cargarMisTareas() {
+async function cargarMisTareas(estadoVista = null) {
     const destino = document.getElementById("lista-mis-tareas");
     try {
         const tareas = await listarTodas();
@@ -204,7 +204,7 @@ async function cargarMisTareas() {
                     .filter(s => (semanasConTareas.get(s) || []).length > 0).length;
                 const completa = entregadas === SEMANAS_POR_UNIDAD;
                 const hexClase = entregadas > 0 ? "hexagono" : "hexagono vacio";
-                html += `<section class="unidad">
+                html += `<section class="unidad" data-grupo-unidad="${escapar(curso)}-${unidad}">
                     <button class="unidad-cabecera" type="button" aria-expanded="false">
                         <span class="${hexClase}">${unidad}</span>
                         <span class="unidad-titulo">
@@ -240,6 +240,16 @@ async function cargarMisTareas() {
         }
         html += '</div>';
         destino.innerHTML = html;
+        // Al actualizar una imagen, conserva las unidades desplegadas y la posición de lectura.
+        if (estadoVista) {
+            destino.querySelectorAll(".unidad").forEach(unidadEl => {
+                if (estadoVista.unidadesAbiertas.includes(unidadEl.dataset.grupoUnidad)) {
+                    unidadEl.classList.add("abierta");
+                    unidadEl.querySelector(".unidad-cabecera")?.setAttribute("aria-expanded", "true");
+                }
+            });
+            requestAnimationFrame(() => window.scrollTo(0, estadoVista.scrollY));
+        }
         destino.querySelectorAll(".unidad-cabecera").forEach(cabecera => {
             cabecera.addEventListener("click", () => {
                 const abierta = cabecera.closest(".unidad").classList.toggle("abierta");
@@ -310,12 +320,17 @@ async function alPulsarBoton(ev) {
             const imagen = selector.files && selector.files[0];
             if (!imagen) return;
             if (!confirm(`¿Reemplazar la imagen de "${tarea.titulo || tarea.nombreOriginal}" por "${imagen.name}"? La imagen anterior dejará de mostrarse.`)) return;
+            const estadoVista = {
+                scrollY: window.scrollY,
+                unidadesAbiertas: Array.from(document.querySelectorAll("#lista-mis-tareas .unidad.abierta"))
+                    .map(unidadEl => unidadEl.dataset.grupoUnidad)
+            };
             boton.disabled = true;
             boton.textContent = "Reemplazando…";
             try {
                 await reemplazarImagenTarea(tarea, imagen);
-                await cargarMisTareas();
-                mostrar("exito", "Imagen reemplazada correctamente. Se conservaron el nombre y la ubicación de la actividad.");
+                await cargarMisTareas(estadoVista);
+                mostrar("exito", "Imagen reemplazada correctamente. Sigues en la misma actividad y posición.");
             } catch (e) {
                 mostrar("error", explicarError(e));
                 boton.disabled = false;
