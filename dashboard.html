@@ -76,7 +76,7 @@
             <div class="campo" id="campo-archivo" style="margin-top:16px">
                 <label for="archivo">Archivo(s)</label>
                 <input type="file" id="archivo" name="archivo" multiple>
-                <p class="ayuda">Hasta <span id="max-mb">25</span> MB por archivo. Selecciona los archivos de un solo proyecto a la vez: el sistema guardará primero su ZIP y después sus infografías por número de método (1, 2, 3... 10, 11). Todos se guardan en la misma unidad y semana que elijas arriba.</p>
+                <p class="ayuda">Hasta <span id="max-mb">25</span> MB por archivo. Puedes seguir usando esta subida normal para cualquier archivo. Para proyectos NetBeans con ZIP e infografías, utiliza la sección independiente de abajo.</p>
             </div>
 
             <div class="campo" id="campo-enlace" style="margin-top:16px;display:none">
@@ -86,6 +86,43 @@
             </div>
 
             <button type="submit" class="btn" id="btn-subir">Subir tarea</button>
+        </form>
+    </section>
+
+
+    <section class="bloque" id="subida-proyectos">
+        <h2>Subir proyecto NetBeans (opcional)</h2>
+        <p class="descripcion">Esta opción es independiente de la subida normal. Primero registra el ZIP del proyecto y después podrás seleccionar todas sus infografías juntas.</p>
+
+        <form id="form-proyecto-zip">
+            <h3>1. Subir ZIP del proyecto</h3>
+            <div class="rejilla-campos">
+                <div class="campo"><label for="proyecto-curso">Curso</label><select id="proyecto-curso" required></select></div>
+                <div class="campo"><label for="proyecto-unidad">Unidad</label><select id="proyecto-unidad" required></select></div>
+                <div class="campo"><label for="proyecto-semana">Semana</label><select id="proyecto-semana" required></select></div>
+                <div class="campo"><label for="proyecto-titulo">Nombre del proyecto</label><input id="proyecto-titulo" placeholder="Ej. Gestión de alumnos"></div>
+            </div>
+            <div class="campo" style="margin-top:14px">
+                <label for="proyecto-zip">Archivo ZIP</label>
+                <input type="file" id="proyecto-zip" accept=".zip,application/zip" required>
+            </div>
+            <button type="submit" class="btn" id="btn-proyecto-zip">Subir ZIP</button>
+        </form>
+
+        <div class="divider" style="margin:22px 0;border-top:1px solid var(--linea)"></div>
+
+        <form id="form-proyecto-metodos">
+            <h3>2. Agregar infografías de métodos</h3>
+            <div class="campo">
+                <label for="proyecto-padre">Proyecto ZIP al que pertenecen</label>
+                <select id="proyecto-padre" required><option value="">Primero sube un ZIP</option></select>
+            </div>
+            <div class="campo" style="margin-top:14px">
+                <label for="proyecto-infografias">Selecciona todas las infografías</label>
+                <input type="file" id="proyecto-infografias" accept="image/*" multiple required>
+                <p class="ayuda">Se ordenarán por número de método (1, 2, 3… 10, 11) y aparecerán debajo del ZIP elegido.</p>
+            </div>
+            <button type="submit" class="btn" id="btn-proyecto-metodos">Subir infografías</button>
         </form>
     </section>
 
@@ -131,7 +168,7 @@
     Mi Portafolio · Universidad Peruana Los Andes · <span id="anio-actual"></span>
 </footer>
 
-<script type="module" src="js/dashboard.js?v=carga-masiva-zip-metodos-1"></script>
+<script type="module" src="js/dashboard.js?v=subida-proyectos-opcional-2"></script>
 </body>
 </html>
 
