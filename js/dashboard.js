@@ -142,14 +142,39 @@ async function alSubir(ev) {
         boton.disabled = false;
         return;
     }
+    // Una carga masiva corresponde a UN proyecto: primero su ZIP y luego
+    // las infografías por número de método (orden numérico, no alfabético).
+    const numeroMetodo = (nombre) => {
+        const coincidencia = nombre.match(/(?:m[eé]todo|method|met)[\s_-]*0*(\d+)/i);
+        return coincidencia ? Number(coincidencia[1]) : Number.MAX_SAFE_INTEGER;
+    };
+    const archivosOrdenados = [...archivos].sort((a, b) => {
+        const zipA = /\.zip$/i.test(a.name) ? 0 : 1;
+        const zipB = /\.zip$/i.test(b.name) ? 0 : 1;
+        if (zipA !== zipB) return zipA - zipB;
+        const metodoA = numeroMetodo(a.name);
+        const metodoB = numeroMetodo(b.name);
+        if (metodoA !== metodoB) return metodoA - metodoB;
+        return a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
+    });
+
+    // Usa valores negativos para añadir este lote después de los recursos existentes
+    // sin alterar el orden ni los registros que ya estaban guardados.
+    const existentes = await listarTodas();
+    const mismoGrupo = existentes.filter(t => t.curso === curso &&
+        Number(t.unidad) === unidad && Number(t.semana) === semana);
+    const ordenesNegativos = mismoGrupo.map(t => Number(t.orden) || 0).filter(n => n < 0);
+    const primerOrden = ordenesNegativos.length ? Math.min(...ordenesNegativos) - 1 : -1;
+
     let subidos = 0;
     const fallidos = [];
-    for (let i = 0; i < archivos.length; i++) {
-        const archivo = archivos[i];
-        boton.textContent = `Subiendo ${i + 1}/${archivos.length}…`;
+    for (let i = 0; i < archivosOrdenados.length; i++) {
+        const archivo = archivosOrdenados[i];
+        boton.textContent = `Subiendo ${i + 1}/${archivosOrdenados.length}…`;
         try {
             await subirArchivo(archivo, { curso, unidad, semana,
-                titulo: titulo ? (archivos.length > 1 ? titulo + " – " + archivo.name : titulo) : archivo.name });
+                orden: primerOrden - i,
+                titulo: titulo ? (archivosOrdenados.length > 1 ? titulo + " – " + archivo.name : titulo) : archivo.name });
             subidos++;
         } catch (e) { fallidos.push(archivo.name + " (" + explicarError(e) + ")"); }
     }
