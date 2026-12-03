@@ -40,6 +40,9 @@ function iniciarPanel(usuario) {
 
     llenarSelects();
     llenarSelectsNombresSemana();
+    llenarSelectsProyecto();
+    document.getElementById("form-proyecto-zip").addEventListener("submit", subirZipProyecto);
+    document.getElementById("form-proyecto-metodos").addEventListener("submit", subirInfografiasProyecto);
     document.getElementById("form-nombre-semana").addEventListener("submit", guardarNombreSemanaDesdePanel);
     document.getElementById("form-subir").addEventListener("submit", alSubir);
     document.getElementById("tipo-recurso").addEventListener("change", cambiarTipoRecurso);
@@ -142,39 +145,16 @@ async function alSubir(ev) {
         boton.disabled = false;
         return;
     }
-    // Una carga masiva corresponde a UN proyecto: primero su ZIP y luego
-    // las infografías por número de método (orden numérico, no alfabético).
-    const numeroMetodo = (nombre) => {
-        const coincidencia = nombre.match(/(?:m[eé]todo|method|met)[\s_-]*0*(\d+)/i);
-        return coincidencia ? Number(coincidencia[1]) : Number.MAX_SAFE_INTEGER;
-    };
-    const archivosOrdenados = [...archivos].sort((a, b) => {
-        const zipA = /\.zip$/i.test(a.name) ? 0 : 1;
-        const zipB = /\.zip$/i.test(b.name) ? 0 : 1;
-        if (zipA !== zipB) return zipA - zipB;
-        const metodoA = numeroMetodo(a.name);
-        const metodoB = numeroMetodo(b.name);
-        if (metodoA !== metodoB) return metodoA - metodoB;
-        return a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
-    });
-
-    // Usa valores negativos para añadir este lote después de los recursos existentes
-    // sin alterar el orden ni los registros que ya estaban guardados.
-    const existentes = await listarTodas();
-    const mismoGrupo = existentes.filter(t => t.curso === curso &&
-        Number(t.unidad) === unidad && Number(t.semana) === semana);
-    const ordenesNegativos = mismoGrupo.map(t => Number(t.orden) || 0).filter(n => n < 0);
-    const primerOrden = ordenesNegativos.length ? Math.min(...ordenesNegativos) - 1 : -1;
-
     let subidos = 0;
     const fallidos = [];
-    for (let i = 0; i < archivosOrdenados.length; i++) {
-        const archivo = archivosOrdenados[i];
-        boton.textContent = `Subiendo ${i + 1}/${archivosOrdenados.length}…`;
+    for (let i = 0; i < archivos.length; i++) {
+        const archivo = archivos[i];
+        boton.textContent = `Subiendo ${i + 1}/${archivos.length}…`;
         try {
-            await subirArchivo(archivo, { curso, unidad, semana,
-                orden: primerOrden - i,
-                titulo: titulo ? (archivosOrdenados.length > 1 ? titulo + " – " + archivo.name : titulo) : archivo.name });
+            await subirArchivo(archivo, {
+                curso, unidad, semana,
+                titulo: titulo ? (archivos.length > 1 ? titulo + " – " + archivo.name : titulo) : archivo.name
+            });
             subidos++;
         } catch (e) { fallidos.push(archivo.name + " (" + explicarError(e) + ")"); }
     }
@@ -189,6 +169,100 @@ async function alSubir(ev) {
     else mostrar("error", (subidos ? `Se subieron ${subidos}. ` : "") + "No se pudo subir: " + fallidos.join("; "));
 }
 
+
+function llenarSelectsProyecto() {
+    const cursos = document.getElementById("proyecto-curso");
+    const unidades = document.getElementById("proyecto-unidad");
+    const semanas = document.getElementById("proyecto-semana");
+    cursos.innerHTML = CURSOS.map(c => `<option value="${escapar(c.slug)}">${escapar(c.nombre)}</option>`).join("");
+    unidades.innerHTML = Array.from({length: UNIDADES}, (_,i) => i+1)
+        .map(n => `<option value="${n}">Unidad ${n}</option>`).join("");
+    const actualizar = () => {
+        const u = Number(unidades.value) || 1;
+        semanas.innerHTML = Array.from({length: SEMANAS_POR_UNIDAD}, (_,i) => i+1)
+            .map(n => `<option value="${n}">Semana ${(u-1)*SEMANAS_POR_UNIDAD+n}</option>`).join("");
+    };
+    actualizar();
+    unidades.addEventListener("change", actualizar);
+}
+
+function actualizarSelectProyectos(tareas) {
+    const selector = document.getElementById("proyecto-padre");
+    const actual = selector.value;
+    const zips = tareas.filter(t => t.tipoRecurso !== "enlace" &&
+        (String(t.nombreOriginal || "").toLowerCase().endsWith(".zip") ||
+         String(t.tipoMime || "").toLowerCase().includes("zip")));
+    selector.innerHTML = '<option value="">Selecciona el ZIP del proyecto</option>' +
+        zips.map(t => `<option value="${escapar(t.id)}">${escapar(t.titulo || t.nombreOriginal)} · ${escapar(nombreDeCurso(CURSOS,t.curso))} · Unidad ${t.unidad}, Semana ${t.semana}</option>`).join("");
+    if (zips.some(t => String(t.id) === actual)) selector.value = actual;
+}
+
+async function subirZipProyecto(ev) {
+    ev.preventDefault();
+    const boton = document.getElementById("btn-proyecto-zip");
+    const archivo = document.getElementById("proyecto-zip").files[0];
+    if (!archivo || !/\.zip$/i.test(archivo.name)) {
+        mostrar("error", "Selecciona un archivo .zip para el proyecto.");
+        return;
+    }
+    boton.disabled = true;
+    boton.textContent = "Subiendo ZIP…";
+    try {
+        const curso = document.getElementById("proyecto-curso").value;
+        const unidad = Number(document.getElementById("proyecto-unidad").value);
+        const semana = Number(document.getElementById("proyecto-semana").value);
+        const titulo = document.getElementById("proyecto-titulo").value.trim() || archivo.name.replace(/\.zip$/i,"");
+        const id = await subirArchivo(archivo,{curso,unidad,semana,titulo});
+        document.getElementById("form-proyecto-zip").reset();
+        await cargarMisTareas();
+        document.getElementById("proyecto-padre").value = id;
+        mostrar("exito","ZIP subido. Ahora puedes seleccionar todas las infografías de este proyecto.");
+    } catch (e) { mostrar("error", explicarError(e)); }
+    finally { boton.disabled = false; boton.textContent = "Subir ZIP"; }
+}
+
+async function subirInfografiasProyecto(ev) {
+    ev.preventDefault();
+    const boton = document.getElementById("btn-proyecto-metodos");
+    const proyectoId = document.getElementById("proyecto-padre").value;
+    const tareas = Array.from(misTareas.values());
+    const proyecto = tareas.find(t => String(t.id) === String(proyectoId));
+    const archivos = Array.from(document.getElementById("proyecto-infografias").files);
+    if (!proyecto) { mostrar("error","Selecciona primero el ZIP del proyecto."); return; }
+    if (!archivos.length) { mostrar("error","Selecciona una o varias infografías."); return; }
+    if (archivos.some(a => !a.type.startsWith("image/"))) {
+        mostrar("error","Esta opción acepta únicamente imágenes de infografías."); return;
+    }
+    const numeroMetodo = nombre => {
+        const m = nombre.match(/(?:m[eé]todo|method|met)[\s_-]*0*(\d+)/i);
+        return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+    };
+    archivos.sort((a,b) => numeroMetodo(a.name)-numeroMetodo(b.name) ||
+        a.name.localeCompare(b.name,"es",{numeric:true,sensitivity:"base"}));
+    boton.disabled = true;
+    let subidos = 0;
+    const fallidos = [];
+    for (let i=0;i<archivos.length;i++) {
+        boton.textContent = `Subiendo ${i+1}/${archivos.length}…`;
+        try {
+            await subirArchivo(archivos[i],{
+                curso:proyecto.curso, unidad:proyecto.unidad, semana:proyecto.semana,
+                titulo:archivos[i].name, proyectoId:proyecto.id
+            });
+            subidos++;
+        } catch(e) { fallidos.push(archivos[i].name + " (" + explicarError(e) + ")"); }
+    }
+    boton.disabled = false;
+    boton.textContent = "Subir infografías";
+    if (subidos) {
+        document.getElementById("form-proyecto-metodos").reset();
+        await cargarMisTareas();
+        document.getElementById("proyecto-padre").value = proyecto.id;
+    }
+    if (!fallidos.length) mostrar("exito",`Se subieron ${subidos} infografía(s) debajo del ZIP seleccionado.`);
+    else mostrar("error",(subidos ? `Se subieron ${subidos}. ` : "") + "No se pudo subir: " + fallidos.join("; "));
+}
+
 async function cargarMisTareas(estadoVista = null) {
     const destino = document.getElementById("lista-mis-tareas");
     try {
@@ -196,6 +270,7 @@ async function cargarMisTareas(estadoVista = null) {
         misTareas.clear();
         tareas.forEach((t) => misTareas.set(t.id, t));
         document.getElementById("panel-total").textContent = tareas.length;
+        actualizarSelectProyectos(tareas);
         if (!tareas.length) {
             destino.innerHTML = `<div class="vacio"><strong>Todavía no has subido ninguna tarea</strong>Usa el formulario de arriba para subir la primera.</div>`;
             return;
