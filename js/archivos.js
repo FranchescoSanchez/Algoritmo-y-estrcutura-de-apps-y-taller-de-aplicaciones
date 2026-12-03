@@ -36,12 +36,16 @@ function datosDe({ data, error }) {
 export function compararOrdenTareas(a, b) {
     const ordenA = Number(a.orden) || 0;
     const ordenB = Number(b.orden) || 0;
-    if (ordenA > 0 && ordenB > 0 && ordenA !== ordenB) return ordenA - ordenB;
-    if (ordenA > 0 && ordenB === 0) return -1;
-    if (ordenA === 0 && ordenB > 0) return 1;
 
-    // Si todavía no se ha usado el movimiento manual, conserva el orden público:
-    // primero los recursos subidos más recientemente.
+    // Orden manual positivo primero; recursos antiguos sin orden conservan
+    // su criterio público; las cargas masivas nuevas (orden negativo) quedan al final.
+    if (ordenA > 0 && ordenB > 0 && ordenA !== ordenB) return ordenA - ordenB;
+    if (ordenA > 0 && ordenB <= 0) return -1;
+    if (ordenA <= 0 && ordenB > 0) return 1;
+    if (ordenA < 0 && ordenB < 0 && ordenA !== ordenB) return ordenB - ordenA;
+    if (ordenA === 0 && ordenB < 0) return -1;
+    if (ordenA < 0 && ordenB === 0) return 1;
+
     const fecha = String(b.fechaSubida || "").localeCompare(String(a.fechaSubida || ""));
     if (fecha) return fecha;
     return String(a.titulo || a.nombreOriginal || "").localeCompare(
@@ -93,7 +97,8 @@ export async function subirArchivo(archivo, datos) {
     const { data, error } = await supabase.from("tareas").insert({
         curso: datos.curso, unidad: datos.unidad, semana: datos.semana,
         titulo: datos.titulo || archivo.name, nombre_original: archivo.name,
-        tipo_mime: archivo.type || "application/octet-stream", tamano: archivo.size, ruta
+        tipo_mime: archivo.type || "application/octet-stream", tamano: archivo.size, ruta,
+        ...(Number.isFinite(Number(datos.orden)) ? { orden: Number(datos.orden) } : {})
     }).select("id").single();
     if (error) {
         await supabase.storage.from(BUCKET).remove([ruta]);
