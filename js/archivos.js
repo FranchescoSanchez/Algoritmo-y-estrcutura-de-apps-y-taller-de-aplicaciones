@@ -7,7 +7,7 @@
 import { supabase } from "./supabase.js";
 import { BUCKET, MAX_MB } from "./config.js";
 
-const COLUMNAS = "id, curso, unidad, semana, titulo, nombre_original, tipo_mime, tamano, ruta, fecha_subida, tipo_recurso, recurso_url, orden";
+const COLUMNAS = "id, curso, unidad, semana, titulo, nombre_original, tipo_mime, tamano, ruta, fecha_subida, tipo_recurso, recurso_url, orden, proyecto_id";
 
 function aTarea(f) {
     return {
@@ -23,7 +23,8 @@ function aTarea(f) {
         fechaSubida: f.fecha_subida,
         tipoRecurso: f.tipo_recurso || "archivo",
         recursoUrl: f.recurso_url || "",
-        orden: Number(f.orden) || 0
+        orden: Number(f.orden) || 0,
+        proyectoId: f.proyecto_id || null
     };
 }
 
@@ -34,17 +35,21 @@ function datosDe({ data, error }) {
 
 /** Criterio único de orden para la página pública y el administrador. */
 export function compararOrdenTareas(a, b) {
+    // Si pertenecen a un proyecto, el ZIP padre aparece antes que sus infografías.
+    if (a.proyectoId && String(a.proyectoId) === String(b.id)) return 1;
+    if (b.proyectoId && String(b.proyectoId) === String(a.id)) return -1;
+    if (a.proyectoId && b.proyectoId && String(a.proyectoId) === String(b.proyectoId)) {
+        return String(a.titulo || a.nombreOriginal || "").localeCompare(
+            String(b.titulo || b.nombreOriginal || ""), "es",
+            { numeric: true, sensitivity: "base" }
+        );
+    }
+
     const ordenA = Number(a.orden) || 0;
     const ordenB = Number(b.orden) || 0;
-
-    // Orden manual positivo primero; recursos antiguos sin orden conservan
-    // su criterio público; las cargas masivas nuevas (orden negativo) quedan al final.
     if (ordenA > 0 && ordenB > 0 && ordenA !== ordenB) return ordenA - ordenB;
     if (ordenA > 0 && ordenB <= 0) return -1;
     if (ordenA <= 0 && ordenB > 0) return 1;
-    if (ordenA < 0 && ordenB < 0 && ordenA !== ordenB) return ordenB - ordenA;
-    if (ordenA === 0 && ordenB < 0) return -1;
-    if (ordenA < 0 && ordenB === 0) return 1;
 
     const fecha = String(b.fechaSubida || "").localeCompare(String(a.fechaSubida || ""));
     if (fecha) return fecha;
@@ -98,6 +103,7 @@ export async function subirArchivo(archivo, datos) {
         curso: datos.curso, unidad: datos.unidad, semana: datos.semana,
         titulo: datos.titulo || archivo.name, nombre_original: archivo.name,
         tipo_mime: archivo.type || "application/octet-stream", tamano: archivo.size, ruta,
+        ...(datos.proyectoId ? { proyecto_id: datos.proyectoId } : {}),
         ...(Number.isFinite(Number(datos.orden)) ? { orden: Number(datos.orden) } : {})
     }).select("id").single();
     if (error) {
