@@ -7,7 +7,7 @@ import { supabaseListo, alCambiarSesion, explicarError } from "./supabase.js";
 import { listarTodas, compararOrdenTareas, subirArchivo, guardarEnlace, eliminarTarea, actualizarTituloTarea, reemplazarImagenTarea, actualizarOrdenTareas, urlDeVista, urlDeDescarga } from "./archivos.js?v=github-200-1";
 import { escapar, pesoLegible, nombreDeCurso, ponerAnio } from "./util.js";
 import { guardarNombreSemana, listarNombresSemanas } from "./semanas.js";
-import { configurarSubida } from "./github.js";
+import { configurarSubida } from "./github.js?v=1gb-1";
 import "./barra.js";
 
 const campoArchivo = document.getElementById("archivo");

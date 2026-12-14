@@ -72,7 +72,7 @@ https://TU-USUARIO.github.io/mi-portafolio/
 1. Entra a `.../login.html` (o al enlace **Iniciar sesión** de la barra).
 2. En **Subir tareas** elige curso, unidad, semana, título opcional y uno o
    varios archivos.
-   Para archivos de más de 50 MB y hasta 200 MB, abre GitHub desde el formulario,
+   Para archivos de más de 50 MB y hasta 1 GB (1024 MB), abre GitHub desde el formulario,
    conserva la etiqueta, adjunta el archivo y pulsa **Publish release**. Vuelve al
    panel y pulsa **Comprobar y guardar**. El panel verifica el tamaño y el SHA-256.
    Al quitar la tarea, el archivo sigue publicado en GitHub Releases.
@@ -94,7 +94,7 @@ y abre <http://localhost:8000>.
   ejecutaste el SQL. Corrige el UID y vuelve a ejecutarlo (se puede repetir).
 - **No carga nada / "sin conexión"**: revisa si el proyecto está **pausado**
   (supabase.com → tu proyecto → Restore).
-- **Un archivo no sube**: revisa el límite de 200 MB. Para la subida directa de
+- **Un archivo no sube**: revisa el límite de 1 GB (1024 MB). Para la subida directa de
   hasta 50 MB, comprueba que el bucket exista (paso 3).
 
 ## Estructura de los datos

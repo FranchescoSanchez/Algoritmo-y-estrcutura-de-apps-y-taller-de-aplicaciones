@@ -4,12 +4,28 @@ import { pesoLegible } from "./util.js";
 const REPOSITORIO = "FranchescoSanchez/Algoritmo-y-estrcutura-de-apps-y-taller-de-aplicaciones";
 const RELEASES = `https://github.com/${REPOSITORIO}/releases`;
 const MB = 1024 * 1024;
-const MAX_GITHUB_MB = 200;
+const MAX_GITHUB_MB = 1024;
+
+async function calcularHash(archivo, panel, signal) {
+    const worker = new Worker(new URL("./verificar-archivo.js", import.meta.url));
+    try {
+        return await new Promise((resolve, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+            worker.onerror = () => reject(new Error("No se pudo verificar el archivo."));
+            worker.onmessage = ({ data }) => {
+                if (data.hex) resolve(data.hex);
+                else panel.textContent = `Verificando ${archivo.name} · ${data.porcentaje} %`;
+            };
+            worker.postMessage(archivo);
+        });
+    } finally {
+        worker.terminate();
+    }
+}
 
 // La misma selección recupera la publicación incluso después de recargar el panel.
-async function prepararArchivo(archivo) {
-    const hash = await crypto.subtle.digest("SHA-256", await archivo.arrayBuffer());
-    const hex = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+async function prepararArchivo(archivo, panel, signal) {
+    const hex = await calcularHash(archivo, panel, signal);
     const tag = "portafolio-" + hex.slice(0, 20);
     const parametros = new URLSearchParams({ tag, title: archivo.name, target: "main" });
     return { archivo, tag, digest: "sha256:" + hex, enlace: RELEASES + "/new?" + parametros };
@@ -48,8 +64,10 @@ export function configurarSubida(input, boton) {
     input.parentElement.append(panel);
     const textoOriginal = boton.textContent;
     let seleccion = [];
+    let verificacion;
 
     function limpiar() {
+        verificacion?.abort();
         seleccion = [];
         panel.replaceChildren();
         input.setCustomValidity("");
@@ -63,7 +81,7 @@ export function configurarSubida(input, boton) {
         const archivos = Array.from(input.files);
         const excedido = archivos.find(a => a.size > MAX_GITHUB_MB * MB);
         if (excedido) {
-            panel.textContent = `«${excedido.name}» supera el máximo de ${MAX_GITHUB_MB} MB por archivo.`;
+            panel.textContent = `«${excedido.name}» supera el máximo de 1 GB (${MAX_GITHUB_MB} MB) por archivo.`;
             input.setCustomValidity(panel.textContent);
             return;
         }
@@ -71,11 +89,12 @@ export function configurarSubida(input, boton) {
         if (!grandes.length) return;
 
         const actual = seleccion;
+        verificacion = new AbortController();
         boton.disabled = true;
         panel.textContent = "Preparando archivos para GitHub…";
         try {
             for (const archivo of grandes) {
-                const item = await prepararArchivo(archivo);
+                const item = await prepararArchivo(archivo, panel, verificacion.signal);
                 if (actual !== seleccion) return;
                 actual.push(item);
             }
