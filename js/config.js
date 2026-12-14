@@ -36,5 +36,5 @@ export function semanaMostrada(unidad, semana) {
 }
 
 /* 4) Tamano maximo por archivo. Debe coincidir con file_size_limit de
-   supabase.sql (25 MB). El plan gratis de Supabase permite hasta 50 MB. */
-export const MAX_MB = 25;
+   supabase.sql (50 MB). El plan gratis de Supabase permite hasta 50 MB. */
+export const MAX_MB = 50;
