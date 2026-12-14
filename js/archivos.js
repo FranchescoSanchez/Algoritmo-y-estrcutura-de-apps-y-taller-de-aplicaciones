@@ -21,7 +21,8 @@ function aTarea(f) {
         tamano: f.tamano,
         ruta: f.ruta,
         fechaSubida: f.fecha_subida,
-        tipoRecurso: f.tipo_recurso || "archivo",
+        tipoRecurso: f.tipo_recurso === "enlace" && f.tamano > 0 && f.recurso_url?.startsWith("https://github.com/")
+            ? "github" : f.tipo_recurso || "archivo",
         recursoUrl: f.recurso_url || "",
         orden: Number(f.orden) || 0,
         proyectoId: f.proyecto_id || null
@@ -84,8 +85,31 @@ export async function listarTodas() {
     });
 }
 
+/** La descarga es pública en GitHub. El registro se guarda como enlace con metadatos. */
+async function guardarAdjuntoGitHub(archivo, datos, url) {
+    const fila = {
+        curso: datos.curso, unidad: datos.unidad, semana: datos.semana,
+        titulo: datos.titulo || archivo.name, nombre_original: archivo.name,
+        tipo_mime: archivo.type || "application/octet-stream", tamano: archivo.size,
+        ruta: "", tipo_recurso: "enlace", recurso_url: url
+    };
+    // Reintentar la misma publicación en la misma semana no duplica la tarea.
+    const clave = [datos.curso, datos.unidad, datos.semana, url].join("/");
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clave));
+    fila.id = Array.from(new Uint8Array(hash, 0, 16), b => b.toString(16).padStart(2, "0")).join("");
+    const { data, error } = await supabase.from("tareas").insert(fila).select("id").single();
+    if (error?.code === "23505") {
+        const existente = datosDe(await supabase.from("tareas").select("id")
+            .eq("id", fila.id).eq("recurso_url", url).single());
+        return existente.id;
+    }
+    if (error) throw error;
+    return data.id;
+}
+
 /** Sube el archivo a Storage y despues registra la tarea en la tabla. */
-export async function subirArchivo(archivo, datos) {
+export async function subirArchivo(archivo, datos, descargaGitHub) {
+    if (descargaGitHub) return guardarAdjuntoGitHub(archivo, datos, descargaGitHub);
     if (archivo.size > MAX_MB * 1024 * 1024) {
         throw new Error(`"${archivo.name}" pesa más de ${MAX_MB} MB.`);
     }
@@ -222,12 +246,16 @@ export async function eliminarTarea(tarea) {
 
 /** Enlace para ver el archivo en el navegador (el bucket es publico). */
 export function urlDeVista(tarea) {
+    if (tarea.tipoRecurso === "github") {
+        const descarga = new URL(tarea.recursoUrl);
+        return descarga.origin + descarga.pathname.split("/download/")[0] + "/tag/" + descarga.pathname.split("/").at(-2);
+    }
     if (tarea.tipoRecurso === "enlace") return tarea.recursoUrl;
     return supabase.storage.from(BUCKET).getPublicUrl(tarea.ruta).data.publicUrl;
 }
 
 /** Enlace que fuerza la descarga con el nombre original. */
 export function urlDeDescarga(tarea) {
-    if (tarea.tipoRecurso === "enlace") return tarea.recursoUrl;
+    if (tarea.tipoRecurso === "enlace" || tarea.tipoRecurso === "github") return tarea.recursoUrl;
     return supabase.storage.from(BUCKET).getPublicUrl(tarea.ruta, { download: tarea.nombreOriginal }).data.publicUrl;
 }

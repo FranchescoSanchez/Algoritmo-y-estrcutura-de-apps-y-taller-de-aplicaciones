@@ -2,12 +2,18 @@
    Panel privado: subir y borrar tareas.
    Si no hay sesion iniciada, te lleva a login.html.
    ========================================================== */
-import { CURSOS, UNIDADES, SEMANAS_POR_UNIDAD, semanaMostrada, PERFIL, MAX_MB } from "./config.js";
+import { CURSOS, UNIDADES, SEMANAS_POR_UNIDAD, semanaMostrada, PERFIL } from "./config.js";
 import { supabaseListo, alCambiarSesion, explicarError } from "./supabase.js";
-import { listarTodas, compararOrdenTareas, subirArchivo, guardarEnlace, eliminarTarea, actualizarTituloTarea, reemplazarImagenTarea, actualizarOrdenTareas, urlDeVista, urlDeDescarga } from "./archivos.js?v=imagen-reemplazo-1";
+import { listarTodas, compararOrdenTareas, subirArchivo, guardarEnlace, eliminarTarea, actualizarTituloTarea, reemplazarImagenTarea, actualizarOrdenTareas, urlDeVista, urlDeDescarga } from "./archivos.js?v=github-200-1";
 import { escapar, pesoLegible, nombreDeCurso, ponerAnio } from "./util.js";
 import { guardarNombreSemana, listarNombresSemanas } from "./semanas.js";
+import { configurarSubida } from "./github.js";
 import "./barra.js";
+
+const campoArchivo = document.getElementById("archivo");
+const campoZip = document.getElementById("proyecto-zip");
+const comprobarArchivos = configurarSubida(campoArchivo, document.getElementById("btn-subir"));
+const comprobarZip = configurarSubida(campoZip, document.getElementById("btn-proyecto-zip"));
 
 const misTareas = new Map();
 let panelIniciado = false;
@@ -33,7 +39,6 @@ function iniciarPanel(usuario) {
     document.getElementById("panel-correo").textContent = usuario.email || "";
     document.getElementById("panel-presentacion").textContent = PERFIL.presentacion || "";
     document.getElementById("panel-foto").src = PERFIL.foto || "img/perfil.jpg";
-    document.getElementById("max-mb").textContent = MAX_MB;
 
     if (panelIniciado) return;
     panelIniciado = true;
@@ -115,7 +120,12 @@ function cambiarTipoRecurso() {
     const esEnlace = document.getElementById("tipo-recurso").value === "enlace";
     document.getElementById("campo-archivo").style.display = esEnlace ? "none" : "";
     document.getElementById("campo-enlace").style.display = esEnlace ? "" : "none";
-    document.getElementById("archivo").required = !esEnlace;
+    if (esEnlace && campoArchivo.files.length) {
+        campoArchivo.value = "";
+        campoArchivo.dispatchEvent(new Event("change"));
+    }
+    campoArchivo.required = !esEnlace;
+    document.getElementById("recurso-url").disabled = !esEnlace;
     document.getElementById("recurso-url").required = esEnlace;
 }
 
@@ -134,7 +144,7 @@ async function alSubir(ev) {
             document.getElementById("form-subir").reset();
             cambiarTipoRecurso();
             await cargarMisTareas();
-            mostrar("exito", `Se agregó el enlace a la Unidad ${unidad}, Semana ${semana}.`);
+            mostrar("exito", `Se agregó el enlace a la Unidad ${unidad}, Semana ${semanaMostrada(unidad, semana)}.`);
         } catch (e) { mostrar("error", explicarError(e)); }
         finally { boton.disabled = false; boton.textContent = "Subir tarea"; }
         return;
@@ -143,6 +153,17 @@ async function alSubir(ev) {
     if (!archivos.length) {
         mostrar("error", "Elige al menos un archivo para subir.");
         boton.disabled = false;
+        return;
+    }
+    const tipo = document.getElementById("tipo-recurso");
+    const textoBoton = boton.textContent;
+    campoArchivo.disabled = tipo.disabled = true;
+    let enlaces;
+    try {
+        enlaces = await comprobarArchivos();
+    } catch (error) {
+        mostrar("error", explicarError(error));
+        campoArchivo.disabled = tipo.disabled = boton.disabled = false;
         return;
     }
     let subidos = 0;
@@ -154,18 +175,18 @@ async function alSubir(ev) {
             await subirArchivo(archivo, {
                 curso, unidad, semana,
                 titulo: titulo ? (archivos.length > 1 ? titulo + " – " + archivo.name : titulo) : archivo.name
-            });
+            }, enlaces.get(archivo));
             subidos++;
         } catch (e) { fallidos.push(archivo.name + " (" + explicarError(e) + ")"); }
     }
-    boton.disabled = false;
-    boton.textContent = "Subir tarea";
+    campoArchivo.disabled = tipo.disabled = boton.disabled = false;
+    boton.textContent = textoBoton;
     if (subidos > 0) {
         document.getElementById("form-subir").reset();
         cambiarTipoRecurso();
         await cargarMisTareas();
     }
-    if (!fallidos.length) mostrar("exito", `Se subió ${subidos} archivo(s) a la Unidad ${unidad}, Semana ${semana}.`);
+    if (!fallidos.length) mostrar("exito", `Se subió ${subidos} archivo(s) a la Unidad ${unidad}, Semana ${semanaMostrada(unidad, semana)}.`);
     else mostrar("error", (subidos ? `Se subieron ${subidos}. ` : "") + "No se pudo subir: " + fallidos.join("; "));
 }
 
@@ -193,7 +214,7 @@ function actualizarSelectProyectos(tareas) {
         (String(t.nombreOriginal || "").toLowerCase().endsWith(".zip") ||
          String(t.tipoMime || "").toLowerCase().includes("zip")));
     selector.innerHTML = '<option value="">Selecciona el ZIP del proyecto</option>' +
-        zips.map(t => `<option value="${escapar(t.id)}">${escapar(t.titulo || t.nombreOriginal)} · ${escapar(nombreDeCurso(CURSOS,t.curso))} · Unidad ${t.unidad}, Semana ${t.semana}</option>`).join("");
+        zips.map(t => `<option value="${escapar(t.id)}">${escapar(t.titulo || t.nombreOriginal)} · ${escapar(nombreDeCurso(CURSOS,t.curso))} · Unidad ${t.unidad}, Semana ${semanaMostrada(t.unidad, t.semana)}</option>`).join("");
     if (zips.some(t => String(t.id) === actual)) selector.value = actual;
 }
 
@@ -205,20 +226,25 @@ async function subirZipProyecto(ev) {
         mostrar("error", "Selecciona un archivo .zip para el proyecto.");
         return;
     }
-    boton.disabled = true;
-    boton.textContent = "Subiendo ZIP…";
+    const textoOriginal = boton.textContent;
+    campoZip.disabled = boton.disabled = true;
+    boton.textContent = "Procesando ZIP…";
     try {
         const curso = document.getElementById("proyecto-curso").value;
         const unidad = Number(document.getElementById("proyecto-unidad").value);
         const semana = Number(document.getElementById("proyecto-semana").value);
         const titulo = document.getElementById("proyecto-titulo").value.trim() || archivo.name.replace(/\.zip$/i,"");
-        const id = await subirArchivo(archivo,{curso,unidad,semana,titulo});
+        const enlaces = await comprobarZip();
+        const id = await subirArchivo(archivo, { curso, unidad, semana, titulo }, enlaces.get(archivo));
         document.getElementById("form-proyecto-zip").reset();
         await cargarMisTareas();
         document.getElementById("proyecto-padre").value = id;
         mostrar("exito","ZIP subido. Ahora puedes seleccionar todas las infografías de este proyecto.");
     } catch (e) { mostrar("error", explicarError(e)); }
-    finally { boton.disabled = false; boton.textContent = "Subir ZIP"; }
+    finally {
+        campoZip.disabled = boton.disabled = false;
+        if (campoZip.files.length) boton.textContent = textoOriginal;
+    }
 }
 
 async function subirInfografiasProyecto(ev) {
@@ -365,17 +391,17 @@ async function cargarMisTareas(estadoVista = null) {
 function dibujarTarea(t) {
     return `
       <div class="tarea">
-        <span class="tarea-icono">${t.tipoRecurso === "enlace" ? "URL" : "U" + t.unidad + "S" + t.semana}</span>
+        <span class="tarea-icono">${t.tipoRecurso === "enlace" ? "URL" : "U" + t.unidad + "S" + semanaMostrada(t.unidad, t.semana)}</span>
         <span class="tarea-info">
           <span class="titulo">${escapar(t.titulo || t.nombreOriginal)}</span>
-          <span class="meta">Unidad ${t.unidad} &middot; Semana ${t.semana} &middot; ${t.tipoRecurso === "enlace" ? "Enlace externo" : pesoLegible(t.tamano)}</span>
+          <span class="meta">Unidad ${t.unidad} &middot; Semana ${semanaMostrada(t.unidad, t.semana)} &middot; ${t.tipoRecurso === "enlace" ? "Enlace externo" : pesoLegible(t.tamano)}</span>
         </span>
         <span class="tarea-acciones">
-          <a class="btn btn-linea btn-mini" href="${escapar(urlDeVista(t))}" target="_blank" rel="noopener">${t.tipoRecurso === "enlace" ? "Abrir enlace" : "Ver"}</a>
+          <a class="btn btn-linea btn-mini" href="${escapar(urlDeVista(t))}" target="_blank" rel="noopener">${t.tipoRecurso === "enlace" ? "Abrir enlace" : t.tipoRecurso === "github" ? "Ver en GitHub" : "Ver"}</a>
           ${t.tipoRecurso === "enlace" ? "" : `<a class="btn btn-linea btn-mini" href="${escapar(urlDeDescarga(t))}">Descargar</a>`}
           <button class="btn btn-linea btn-mini" type="button" data-accion="subir-orden" data-id="${escapar(t.id)}" title="Mover antes">↑</button>
           <button class="btn btn-linea btn-mini" type="button" data-accion="bajar-orden" data-id="${escapar(t.id)}" title="Mover después">↓</button>
-          ${t.tipoRecurso !== "enlace" && String(t.tipoMime || "").startsWith("image/") ? `<button class="btn btn-linea btn-mini" type="button" data-accion="reemplazar-imagen" data-id="${escapar(t.id)}">Reemplazar imagen</button>` : ""}
+          ${t.tipoRecurso === "archivo" && String(t.tipoMime || "").startsWith("image/") ? `<button class="btn btn-linea btn-mini" type="button" data-accion="reemplazar-imagen" data-id="${escapar(t.id)}">Reemplazar imagen</button>` : ""}
           <button class="btn btn-linea btn-mini" type="button" data-accion="editar" data-id="${escapar(t.id)}">Editar nombre</button>
           <button class="btn btn-riesgo btn-mini" type="button" data-accion="eliminar" data-id="${escapar(t.id)}">Eliminar</button>
         </span>
@@ -464,7 +490,10 @@ async function alPulsarBoton(ev) {
     const tarea = misTareas.get(boton.dataset.id);
     if (!tarea) return;
 
-    if (!confirm('¿Eliminar "' + tarea.nombreOriginal + '"? Esta acción no se puede deshacer.')) return;
+    const detalle = tarea.tipoRecurso === "github"
+        ? "El archivo seguirá disponible en GitHub Releases."
+        : "Esta acción no se puede deshacer.";
+    if (!confirm(`¿Eliminar "${tarea.nombreOriginal}" del portafolio? ${detalle}`)) return;
 
     boton.disabled = true;
     boton.textContent = "Eliminando…";

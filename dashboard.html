@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/styles.css?v=github-200-1">
 </head>
 <body>
 
@@ -76,7 +76,7 @@
             <div class="campo" id="campo-archivo" style="margin-top:16px">
                 <label for="archivo">Archivo(s)</label>
                 <input type="file" id="archivo" name="archivo" multiple>
-                <p class="ayuda">Hasta <span id="max-mb">25</span> MB por archivo. Puedes seguir usando esta subida normal para cualquier archivo. Para proyectos NetBeans con ZIP e infografías, utiliza la sección independiente de abajo.</p>
+                <p class="ayuda">Hasta 200 MB por archivo. Para más de 50 MB, elige el archivo y sigue los pasos de GitHub Releases.</p>
             </div>
 
             <div class="campo" id="campo-enlace" style="margin-top:16px;display:none">
@@ -105,6 +105,7 @@
             <div class="campo" style="margin-top:14px">
                 <label for="proyecto-zip">Archivo ZIP</label>
                 <input type="file" id="proyecto-zip" accept=".zip,application/zip" required>
+                <p class="ayuda">Hasta 200 MB por archivo. Para más de 50 MB, elige el archivo y sigue los pasos de GitHub Releases.</p>
             </div>
             <button type="submit" class="btn" id="btn-proyecto-zip">Subir ZIP</button>
         </form>
@@ -168,7 +169,7 @@
     Mi Portafolio · Universidad Peruana Los Andes · <span id="anio-actual"></span>
 </footer>
 
-<script type="module" src="js/dashboard.js?v=subida-proyectos-opcional-2"></script>
+<script type="module" src="js/dashboard.js?v=github-200-1"></script>
 </body>
 </html>
 

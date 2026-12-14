@@ -4,7 +4,7 @@
    ========================================================== */
 import { CURSOS, UNIDADES, SEMANAS_POR_UNIDAD, PERFIL, semanaMostrada } from "./config.js";
 import { supabaseListo, explicarError, avisoConfiguracion } from "./supabase.js";
-import { listarPorCurso, urlDeVista, urlDeDescarga } from "./archivos.js?v=imagen-reemplazo-1";
+import { listarPorCurso, urlDeVista, urlDeDescarga } from "./archivos.js?v=github-200-1";
 import { escapar, pesoLegible, extension, ponerAnio } from "./util.js";
 import { listarNombresSemanas } from "./semanas.js";
 import "./barra.js";
@@ -143,7 +143,7 @@ function dibujarTarea(t) {
           <span class="meta">${esEnlace ? "Enlace externo" : escapar(t.nombreOriginal) + " &middot; " + pesoLegible(t.tamano)}</span>
         </span>
         <span class="tarea-acciones">
-          <a class="btn btn-linea btn-mini" href="${escapar(urlDeVista(t))}" target="_blank" rel="noopener">${esEnlace ? "Abrir enlace" : "Ver"}</a>
+          <a class="btn btn-linea btn-mini" href="${escapar(urlDeVista(t))}" target="_blank" rel="noopener">${esEnlace ? "Abrir enlace" : t.tipoRecurso === "github" ? "Ver en GitHub" : "Ver"}</a>
           ${esEnlace ? "" : `<a class="btn btn-mini" href="${escapar(urlDeDescarga(t))}">Descargar</a>`}
         </span>
       </div>`;

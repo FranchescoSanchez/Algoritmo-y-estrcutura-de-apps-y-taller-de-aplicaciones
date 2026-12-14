@@ -16,7 +16,7 @@ seguridad la dan las políticas del archivo `supabase.sql`.
 > la clave **publishable** (o **anon**), que sí puede ser pública.
 
 Plan gratis de Supabase (sin tarjeta): 500 MB de base de datos, 1 GB de
-archivos, 50 MB máximo por archivo (aquí 25 MB) y 5 GB de descargas al mes.
+archivos, 50 MB máximo por archivo en Storage y 5 GB de descargas al mes.
 **Un proyecto gratis se pausa tras una semana sin actividad**: si pasa, tus
 compañeros verán error hasta que lo reactives con un clic en supabase.com.
 
@@ -72,6 +72,10 @@ https://TU-USUARIO.github.io/mi-portafolio/
 1. Entra a `.../login.html` (o al enlace **Iniciar sesión** de la barra).
 2. En **Subir tareas** elige curso, unidad, semana, título opcional y uno o
    varios archivos.
+   Para archivos de más de 50 MB y hasta 200 MB, abre GitHub desde el formulario,
+   conserva la etiqueta, adjunta el archivo y pulsa **Publish release**. Vuelve al
+   panel y pulsa **Comprobar y guardar**. El panel verifica el tamaño y el SHA-256.
+   Al quitar la tarea, el archivo sigue publicado en GitHub Releases.
 3. Tus compañeros ven todo en el enlace principal, sin iniciar sesión.
 
 ## Probarlo en tu computadora
@@ -90,8 +94,8 @@ y abre <http://localhost:8000>.
   ejecutaste el SQL. Corrige el UID y vuelve a ejecutarlo (se puede repetir).
 - **No carga nada / "sin conexión"**: revisa si el proyecto está **pausado**
   (supabase.com → tu proyecto → Restore).
-- **Un archivo no sube**: pesa más de 25 MB, o el bucket no se creó (revisa el
-  paso 3).
+- **Un archivo no sube**: revisa el límite de 200 MB. Para la subida directa de
+  hasta 50 MB, comprueba que el bucket exista (paso 3).
 
 ## Estructura de los datos
 ```

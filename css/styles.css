@@ -488,6 +488,18 @@ a:hover { color: var(--upla-profundo); }
 
 .campo .ayuda { font-size: .8rem; color: var(--tinta-suave); margin-top: 5px; }
 
+.subida-github:not(:empty) {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-left: 4px solid var(--upla);
+    border-radius: 8px;
+    background: var(--papel);
+    font-size: .92rem;
+    overflow-wrap: anywhere;
+}
+.subida-github p + p, .subida-github .adjuntos { margin: 8px 0; }
+.subida-github [role="alert"]:not(:empty) { margin-top: 8px; font-weight: 700; }
+
 .pie-form { text-align: center; margin-top: 20px; font-size: .9rem; color: var(--tinta-suave); }
 
 /* ===== Avisos ===== */
