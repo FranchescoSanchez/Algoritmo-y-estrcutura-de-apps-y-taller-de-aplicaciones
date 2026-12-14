@@ -50,10 +50,10 @@ create policy "solo el dueno inserta"  on public.tareas for insert to authentica
 create policy "solo el dueno modifica" on public.tareas for update to authenticated using (public.es_dueno()) with check (public.es_dueno());
 create policy "solo el dueno borra"    on public.tareas for delete to authenticated using (public.es_dueno());
 
--- 3) Bucket de archivos (publico para leer; 25 MB por archivo) ---------
+-- 3) Bucket de archivos (publico para leer; 50 MB por archivo) ---------
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('portafolio-archivos', 'portafolio-archivos', true, 26214400)
-on conflict (id) do update set public = true, file_size_limit = 26214400;
+values ('portafolio-archivos', 'portafolio-archivos', true, 52428800)
+on conflict (id) do update set public = true, file_size_limit = 52428800;
 
 drop policy if exists "dueno ve archivos"   on storage.objects;
 drop policy if exists "dueno sube archivos" on storage.objects;
